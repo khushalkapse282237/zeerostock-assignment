@@ -2,6 +2,8 @@
 
 A full-stack inventory search and management system built with Next.js 14, TypeScript, Tailwind CSS, and PostgreSQL.
 
+Demo Link - https://drive.google.com/drive/folders/1gE7WopW9RYzqy5m-NZuShNO0QQ3EML73?usp=sharing
+
 ## Part A — Inventory Search
 
 ### How to Run
