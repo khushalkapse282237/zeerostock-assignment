@@ -1,65 +1,209 @@
-import Image from "next/image";
+"use client"
+
+import { useState, useCallback } from "react"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { InventoryItem } from "@/types/inventory"
+
+const CATEGORIES = ["all", "Electronics", "Furniture", "Clothing", "Industrial", "Food"]
 
 export default function Home() {
+  const [query, setQuery] = useState("")
+  const [category, setCategory] = useState("all")
+  const [minPrice, setMinPrice] = useState("")
+  const [maxPrice, setMaxPrice] = useState("")
+  const [results, setResults] = useState<InventoryItem[]>([])
+  const [loading, setLoading] = useState(false)
+  const [searched, setSearched] = useState(false)
+  const [priceError, setPriceError] = useState("")
+
+  const handleSearch = useCallback(async () => {
+
+    // price can't be negative
+    if ((minPrice !== "" && parseFloat(minPrice) < 0) || (maxPrice !== "" && parseFloat(maxPrice) < 0)) {
+      setPriceError("Price cannot be negative")
+      return
+    }
+
+    // client side price check before hitting api
+    if (minPrice !== "" && maxPrice !== "") {
+      if (parseFloat(minPrice) > parseFloat(maxPrice)) {
+        setPriceError("Min price can't be greater than max price")
+        return
+      }
+    }
+
+    setPriceError("")
+    setLoading(true)
+    setSearched(true)
+
+    const params = new URLSearchParams()
+    if (query) params.set("q", query)
+    if (category && category !== "all") params.set("category", category)
+    if (minPrice) params.set("minPrice", minPrice)
+    if (maxPrice) params.set("maxPrice", maxPrice)
+
+    try {
+      const res = await fetch(`/api/search?${params.toString()}`)
+      const data = await res.json()
+
+      if (res.ok) {
+        setResults(data)
+      } else {
+        setPriceError(data.error || "Something went wrong")
+        setResults([])
+      }
+    } catch (err) {
+      console.error(err)
+      setResults([])
+    } finally {
+      setLoading(false)
+    }
+  }, [query, category, minPrice, maxPrice])
+
+  const handleReset = () => {
+    setQuery("")
+    setCategory("all")
+    setMinPrice("")
+    setMaxPrice("")
+    setResults([])
+    setSearched(false)
+    setPriceError("")
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="max-w-5xl mx-auto px-4 py-10">
+      {/* Header */}
+      <div className="mb-8">
+        <h1 className="text-2xl font-semibold tracking-tight">Inventory Search</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Search surplus stock across suppliers
+        </p>
+      </div>
+
+      {/* Filters */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+        <Input
+          placeholder="Search by product name..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && handleSearch()}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+
+        <Select value={category} onValueChange={setCategory}>
+          <SelectTrigger>
+            <SelectValue placeholder="Category" />
+          </SelectTrigger>
+          <SelectContent>
+            {CATEGORIES.map((cat) => (
+              <SelectItem key={cat} value={cat}>
+                {cat === "all" ? "All Categories" : cat}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Input
+          type="number"
+          placeholder="Min price (₹)"
+          min="0"
+          value={minPrice}
+          onChange={(e) => setMinPrice(e.target.value)}
+        />
+
+        <Input
+          type="number"
+          placeholder="Max price (₹)"
+          min="0"
+          value={maxPrice}
+          onChange={(e) => setMaxPrice(e.target.value)}
+        />
+      </div>
+
+      {/* Price error */}
+      {priceError && (
+        <p className="text-sm text-red-500 mb-3">{priceError}</p>
+      )}
+
+      {/* Action buttons */}
+      <div className="flex gap-2 mb-6">
+        <button
+          onClick={handleSearch}
+          className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-md hover:opacity-90 transition-opacity"
+        >
+          Search
+        </button>
+        <button
+          onClick={handleReset}
+          className="bg-muted text-muted-foreground text-sm px-4 py-2 rounded-md hover:opacity-80 transition-opacity"
+        >
+          Reset
+        </button>
+      </div>
+
+      {/* Results */}
+      {loading && (
+        <p className="text-sm text-muted-foreground">Loading...</p>
+      )}
+
+      {!loading && searched && results.length === 0 && (
+        <div className="text-center py-16 text-muted-foreground">
+          <p className="text-base font-medium">No results found</p>
+          <p className="text-sm mt-1">Try adjusting your filters or search term</p>
+        </div>
+      )}
+
+      {!loading && results.length > 0 && (
+        <div>
+          <p className="text-sm text-muted-foreground mb-3">
+            {results.length} item{results.length > 1 ? "s" : ""} found
           </p>
+
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Price</TableHead>
+                  <TableHead>Qty</TableHead>
+                  <TableHead>Supplier</TableHead>
+                  <TableHead>Location</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {results.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell className="font-medium">{item.name}</TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">{item.category}</Badge>
+                    </TableCell>
+                    <TableCell>₹{item.price.toLocaleString("en-IN")}</TableCell>
+                    <TableCell>{item.quantity}</TableCell>
+                    <TableCell>{item.supplier}</TableCell>
+                    <TableCell>{item.location}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+      )}
+    </main>
+  )
 }
